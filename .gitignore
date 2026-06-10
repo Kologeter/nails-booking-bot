@@ -1,0 +1,43 @@
+# Секреты / Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+*.egg-info/
+
+# Логи / Logs
+*.log
+logs.txt
+logs/
+
+# Данные рантайма / Runtime data
+ico_files/*
+!ico_files/.gitkeep
+media/portfolio/*
+!media/portfolio/.gitkeep
+media/price/*
+!media/price/.gitkeep
+docs/*
+!docs/.gitkeep
+users
+users_uncrypted
+users.txt
+id_users.txt
+succes_users.txt
+output_image_with_wrapped_text.jpg
+
+# IDE
+.idea/
+.vscode/
+
+# Прочее / Misc
+node_modules/
+.DS_Store

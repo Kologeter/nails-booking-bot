@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${USER:-postgres}
+      POSTGRES_PASSWORD: ${PASSWORD:-postgres}
+      POSTGRES_DB: ${DATABASE:-nails_bot}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  bot:
+    build: ./
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    # Внутри compose БД и Redis доступны по именам сервисов — переопределяем хосты,
+    # чтобы хватило заполнить только BOT_TOKEN и ID администраторов в .env
+    environment:
+      HOST: db
+      PORT: 5432
+      REDIS_URL: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - ./media:/app/media
+      - ./ico_files:/app/ico_files
+      - ./logs:/app/logs
+
+volumes:
+  pgdata:
