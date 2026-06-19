@@ -1,2 +1,10 @@
 -r requirements.txt
+
+# Тесты
 pytest==8.3.4
+pytest-cov==7.1.0
+
+# Качество кода (та же версия в pre-commit и CI — поведение воспроизводимо)
+ruff==0.15.18
+mypy==2.1.0
+pre-commit==4.6.0

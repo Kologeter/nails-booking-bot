@@ -1,23 +1,29 @@
-import asyncio, logging, locale
-import os
-from typing import List
+"""Точка входа: запускает Telegram-бота в режиме long-polling.
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+Сидирует БД, восстанавливает напоминания и стартует единый планировщик.
+"""
+
+import asyncio
+
+from aiogram import Bot
 
 from handlers.admin_record_user import admin_record_user
-from handlers.commands import text_commands
-# from handlers.schedulers.schedulers import get_clients_today_scheduler_reminder
-from loader import *
 from handlers.admins.admin_commands import admin_commands_router
 from handlers.admins.admin_text_commands import admin_text_com_router
-from handlers.states import states_router
+from handlers.commands import text_commands
 from handlers.operations_status import typying
+from handlers.states import states_router
 from handlers.states_admin import admin_states_router
-from utils.db_api.db_quick_commands import create_options_startup, create_tables, create_props_startup, \
-    set_reminders_and_goodbye, scheduler
-from utils.db_api.schemas.user import create_schema_if_not_exists, Props
 
+# from handlers.schedulers.schedulers import get_clients_today_scheduler_reminder
+from loader import bot, dp, logger
+from utils.db_api.db_quick_commands import (
+    create_options_startup,
+    create_props_startup,
+    scheduler,
+    set_reminders_and_goodbye,
+)
+from utils.db_api.schemas.user import create_tables
 
 # async def on_startup(bot):
 #     from utils.notify_admins import on_startup_notify
@@ -42,9 +48,11 @@ from utils.db_api.schemas.user import create_schema_if_not_exists, Props
 #     await set_default_commands(bot)
 #     logger.info("Бот запущен!")
 
-async def on_startup(bot):
+
+async def on_startup(bot: Bot) -> None:
     from utils.notify_admins import on_startup_notify
     from utils.set_bot_commands import set_default_commands
+
     # Создаём таблицы и наполняем справочники (идемпотентно)
     await create_tables()
     await create_props_startup()
@@ -59,19 +67,21 @@ async def on_startup(bot):
         admin_commands_router,
         admin_text_com_router,
         admin_states_router,
-        states_router
+        states_router,
     )
-    await on_startup_notify(bot)
-    logger.info('Бот запущен (polling)')
+    await on_startup_notify()
+    logger.info("Бот запущен (polling)")
 
-async def main():
-    from loader import bot, scheduler
+
+async def main() -> None:
     # Импорт регистрирует cron ежедневной рассылки на общий планировщик
     import handlers.schedulers.schedulers  # noqa: F401
+
     await on_startup(bot)
     scheduler.start()
     await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     asyncio.run(main())

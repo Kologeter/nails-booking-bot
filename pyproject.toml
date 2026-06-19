@@ -1,3 +1,78 @@
+[project]
+name = "nails-booking-bot"
+version = "0.1.0"
+description = "Telegram bot for nail-salon appointments (aiogram 3, async SQLAlchemy, Redis, APScheduler)"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["media", "ico_files", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+    "E501",   # длина строки — форматтер выравнивает код; в легаси много длинных строк/URL
+    "E711",   # `== None` — идиома фильтров SQLAlchemy (Column == None → SQL IS NULL)
+    "E712",   # `== True/False` — то же, идиома SQLAlchemy-выражений
+    "B008",   # вызов функции в значении аргумента по умолчанию — осознанные паттерны
+    "B904",   # raise ... from err — массовая правка легаси не входит в объём
+    "B905",   # zip(..., strict=) — поведение не меняем
+    "SIM102", # вложенные if — иногда читаемее, чем `and`
+    "SIM105", # contextlib.suppress вместо try/except/pass
+    "SIM108", # тернарник вместо if/else — читаемость спорная
+    "SIM117", # объединение вложенных with — легаси
+    "F841",   # неиспользуемые локальные — косметика в легаси-хендлерах
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]
+# Легаси-модули: удаление wildcard-импортов вскрыло пре-существующие проблемы
+# (undefined-name в мёртвых ветках, дубли определений, устаревшее форматирование,
+# незакрытый дескриптор) в коде, который не правится вслепую без живого окружения
+# (БД/Redis/Telegram). Всё перечислено в KNOWN_ISSUES.md; карв-аут точечный — по правилам.
+"handlers/states.py" = ["F821", "F811"]
+"handlers/operations_status.py" = ["SIM115"]
+"handlers/schedulers/tech_func.py" = ["F821", "E722"]
+"handlers/admins/admin_text_commands.py" = ["F821"]
+"utils/caldav_func.py" = ["F821", "F811", "UP031"]
+"utils/db_api/db_quick_commands.py" = ["F821"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+follow_imports = "silent"
+# Постепенная типизация: строгая проверка пока на курируемом «чистом» ядре,
+# остальные модули подключаются по мере типизации (см. README / KNOWN_ISSUES).
+files = [
+    "app.py",
+    "loader.py",
+    "data/config.py",
+    "get_path.py",
+    "handlers/monts_dicts.py",
+    "tests/conftest.py",
+]
+
+# Чистое ядро типизируем строго (каждая функция аннотирована).
+# monts_dicts оставлен нестрогим: две date-функции содержат латентный None-баг
+# и типизируются позже вместе с правкой (см. KNOWN_ISSUES.md).
+[[tool.mypy.overrides]]
+module = ["app", "loader", "data.config", "get_path"]
+disallow_untyped_defs = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+pythonpath = ["."]  # корень репозитория на sys.path, чтобы `pytest` (консольный) находил handlers/utils
+
+[tool.coverage.run]
+# Покрытие считаем по модулям, на которые есть юнит-тесты (чистая логика дат/слотов/флагов).
+# Слой хендлеров и БД покрывается интеграционными тестами — это roadmap (см. KNOWN_ISSUES.md).
+source = ["handlers.monts_dicts", "get_path", "data.config"]
+omit = ["tests/*", "*/__init__.py"]
+
+[tool.coverage.report]
+show_missing = true

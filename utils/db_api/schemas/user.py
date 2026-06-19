@@ -1,22 +1,35 @@
-import asyncio
 import datetime
 import os
 
 from dotenv import load_dotenv
+
 # from aiogram.filters.state import StatesGroup, State
 # from aiogram.dispatcher.filters.state import StatesGroup, State #aiogram2
-from sqlalchemy import create_engine, Table, Column, Integer, String, Text, Boolean, BigInteger, Time, Numeric, \
-    DateTime, UUID, inspect, text, ForeignKey, LargeBinary
+from sqlalchemy import (
+    UUID,
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    Numeric,
+    String,
+    Text,
+    inspect,
+    text,
+)
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, relationship
+from sqlalchemy.orm import relationship, sessionmaker
 from sqlalchemy.schema import MetaData
 
 # from loader import logger
 
 load_dotenv()
 
-host, password, database, user, schema = map(os.getenv, ['HOST', 'PASSWORD', 'DATABASE', 'USER', 'SCHEMA'])
+host, password, database, user, schema = map(os.getenv, ["HOST", "PASSWORD", "DATABASE", "USER", "SCHEMA"])
 
 
 engine = create_async_engine(f"postgresql+asyncpg://{user}:{password}@{host}/{database}")
@@ -38,8 +51,8 @@ async def get_async_session() -> AsyncSession:
 
 
 class User(Base):
-    __tablename__ = 'users'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "users"
+    __table_args__ = {"schema": schema}
 
     id = Column(BigInteger, primary_key=True)
     username = Column(Text)
@@ -59,9 +72,10 @@ class User(Base):
     # req_to_nail_ai = Column(Integer, default=0)
     # ideas_to_ai = Column(String)
 
+
 class Partners(Base):
-    __tablename__ = 'partners'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "partners"
+    __table_args__ = {"schema": schema}
 
     id = Column(Integer, primary_key=True)
     partner = Column(String)
@@ -69,8 +83,8 @@ class Partners(Base):
 
 
 class data_autobook(Base):
-    __tablename__ = 'data_autobook'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "data_autobook"
+    __table_args__ = {"schema": schema}
 
     timestamp = Column(BigInteger, primary_key=True)
     user_id = Column(BigInteger)
@@ -80,21 +94,24 @@ class data_autobook(Base):
     user_id_send = Column(String)
     message_id_send = Column(String)
 
+
 class awaiting_users(Base):
-    __tablename__ = 'awaiting_users'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "awaiting_users"
+    __table_args__ = {"schema": schema}
 
     id = Column(BigInteger, primary_key=True)
     username = Column(String)
     name = Column(String)
 
+
 class Messages(Base):
-    __tablename__ = 'messages'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "messages"
+    __table_args__ = {"schema": schema}
 
     id = Column(Integer, primary_key=True)
     name = Column(String)
     message_id = Column(BigInteger)
+
 
 # class Archive(Base):
 #     __tablename__ = 'archive'
@@ -107,9 +124,10 @@ class Messages(Base):
 #     service_type = Column(String)
 #     payment_info = Column(String)
 
+
 class Archive(Base):
-    __tablename__ = 'archive_new'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "archive_new"
+    __table_args__ = {"schema": schema}
 
     id = Column(Integer, primary_key=True)
     time = Column(DateTime, default=None)
@@ -119,13 +137,14 @@ class Archive(Base):
     service_type = Column(String)
     payment_info = Column(String)
 
+
 class Books(Base):
-    __tablename__ = 'books'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "books"
+    __table_args__ = {"schema": schema}
 
     id = Column(Integer, primary_key=True)
     date = Column(DateTime, default=None)
-    user_id = Column(BigInteger, ForeignKey(f'{schema}.users.id'), default=None)
+    user_id = Column(BigInteger, ForeignKey(f"{schema}.users.id"), default=None)
     username = Column(Text, default=None)
     fullname = Column(Text, default=None)
     phone = Column(String, default=None)
@@ -137,18 +156,20 @@ class Books(Base):
     goodbye_id = Column(String, default=None)
     user = relationship("User", lazy="joined")
 
+
 class Options(Base):
-    __tablename__ = 'options'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "options"
+    __table_args__ = {"schema": schema}
 
     id = Column(Integer, primary_key=True)
     name = Column(String)
     name_rus = Column(String)
     status = Column(Boolean)
 
+
 class ServiceType(Base):
-    __tablename__ = 'servicetype'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "servicetype"
+    __table_args__ = {"schema": schema}
 
     id = Column(Integer, primary_key=True)
     name = Column(String)
@@ -156,17 +177,19 @@ class ServiceType(Base):
     proportion = Column(Numeric)
     proportion_status = Column(Boolean)
 
+
 class Props(Base):
-    __tablename__ = 'props'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "props"
+    __table_args__ = {"schema": schema}
 
     id = Column(Integer, primary_key=True)
     name = Column(String)
     options = Column(String)
 
+
 class Images(Base):
-    __tablename__ = 'images'
-    __table_args__ = {'schema': schema}
+    __tablename__ = "images"
+    __table_args__ = {"schema": schema}
     id = Column(Integer, primary_key=True, index=True)
     image_name = Column(String, nullable=False)
     image_type = Column(String, nullable=False)

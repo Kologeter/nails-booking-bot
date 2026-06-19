@@ -2,8 +2,11 @@
 
 [English version](README.md)
 
+[![CI](https://github.com/Kologeter/nails-booking-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Kologeter/nails-booking-bot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![aiogram](https://img.shields.io/badge/aiogram-3.x-2CA5E0)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+![mypy](https://img.shields.io/badge/mypy-checked-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 Telegram-бот, через который маникюрный салон принимает записи прямо в чате. Клиент записывается в пару нажатий, а владелец ведёт всё расписание из того же бота — без звонков и бумажной тетради.
@@ -26,6 +29,15 @@ Telegram-бот, через который маникюрный салон пр�
 ## Технологии
 
 aiogram 3 (long polling) · PostgreSQL + SQLAlchemy 2 (async) · Redis (состояния FSM) · APScheduler (напоминания и ежедневная рассылка) · Docker.
+
+## Инженерные акценты
+
+- **Полностью асинхронный** — aiogram 3, async-сессии SQLAlchemy 2, FSM на Redis для многошаговых диалогов записи.
+- **Единый планировщик** — один экземпляр APScheduler (напоминания, рассылка, архивирование) переиспользуется между модулями; задачи восстанавливаются после рестарта.
+- **Опциональные интеграции за флагами** — CalDAV, AccuWeather и OpenAI включаются через `ENABLE_*`; ядро работает на токене бота + PostgreSQL + Redis.
+- **Контроль качества** — `ruff` (линт + формат), `mypy` на типизированном ядре, `pytest` с покрытием; всё в pre-commit и CI.
+- **Запуск одной командой** — `docker compose up` поднимает Postgres, Redis и бота вместе.
+- **Честно о долге** — находки статического анализа отслеживаются в [KNOWN_ISSUES.md](KNOWN_ISSUES.md), а не прячутся.
 
 ## Быстрый старт
 
@@ -62,17 +74,22 @@ python app.py
 
 ## Архитектура
 
+```mermaid
+flowchart TD
+    U["Клиент / Админ в Telegram"] -->|long polling| DP["aiogram Dispatcher"]
+    DP --> R["Routers и Handlers<br/>(commands, states, admin)"]
+    R -->|шаги диалога| RD[("Redis<br/>FSM-состояния")]
+    R --> API["utils/db_api<br/>async SQLAlchemy"]
+    API --> PG[("PostgreSQL<br/>users, books, archive, options")]
+    SCH["APScheduler"] -->|напоминания · рассылка · архив| R
+
+    R -.->|ENABLE_CALDAV| CAL["CalDAV / Radicale"]
+    R -.->|ENABLE_WEATHER| ACC["AccuWeather"]
+    R -.->|ENABLE_AI| AI["OpenAI"]
 ```
-Telegram ──(long polling)──> aiogram Dispatcher
-                                  │
-        ┌─────────────────────────┼─────────────────────────┐
-   handlers/ (команды,       состояния FSM в Redis      APScheduler
-   панель админа, states)                               (напоминания,
-        │                                                рассылка)
-   SQLAlchemy (async) ──> PostgreSQL (клиенты, записи, услуги)
-        │
-   опционально: CalDAV · AccuWeather · OpenAI  (по умолчанию выкл.)
-```
+
+> Жизненный цикл апдейта, sequence-диаграмма записи и модель данных — в
+> **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
 ## Структура проекта
 
@@ -88,14 +105,19 @@ Telegram ──(long polling)──> aiogram Dispatcher
 | `data/config.py`, `.env.example` | Настройки и флаги фич |
 | `tests/` | Юнит-тесты (чистая логика, без БД) |
 
-## Тесты
+## Тесты и качество
 
 ```bash
 pip install -r requirements-dev.txt
-pytest
+pre-commit install          # ruff линт + формат на каждый коммит
+make check                  # ruff + ruff-format + mypy + pytest (как в CI)
 ```
 
-CI (GitHub Actions) компилирует проект и прогоняет тесты на каждый push и pull request.
+- `ruff check` / `ruff format` — линтинг и форматирование (конфиг в `pyproject.toml`)
+- `mypy` — проверка типов на типизированном ядре (`[tool.mypy].files`)
+- `pytest --cov` — юнит-тесты чистой логики дат / слотов / флагов
+
+CI (GitHub Actions) на каждый push и pull request прогоняет **линт + проверку типов** и **тесты**.
 
 ## Примечания и ограничения
 

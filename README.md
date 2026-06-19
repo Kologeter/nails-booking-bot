@@ -2,8 +2,11 @@
 
 [Русская версия](README.ru.md)
 
+[![CI](https://github.com/Kologeter/nails-booking-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Kologeter/nails-booking-bot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![aiogram](https://img.shields.io/badge/aiogram-3.x-2CA5E0)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+![mypy](https://img.shields.io/badge/mypy-checked-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 A Telegram bot that lets a nail salon take appointments right in the chat. Clients book in a few taps; the owner runs the whole schedule from the same bot — no phone calls, no paper notebook.
@@ -26,6 +29,15 @@ A Telegram bot that lets a nail salon take appointments right in the chat. Clien
 ## Tech stack
 
 aiogram 3 (long polling) · PostgreSQL + SQLAlchemy 2 (async) · Redis (FSM state) · APScheduler (reminders & daily mailing) · Docker.
+
+## Engineering highlights
+
+- **Fully async** — aiogram 3, SQLAlchemy 2 async sessions, Redis-backed FSM for multi-step booking dialogs.
+- **Single scheduler** — one APScheduler instance (reminders, daily mailing, archiving) reused across modules; jobs are restored after a restart.
+- **Optional integrations behind flags** — CalDAV, AccuWeather and OpenAI are gated by `ENABLE_*`; the core runs on just a bot token + PostgreSQL + Redis.
+- **Quality gates** — `ruff` (lint + format), `mypy` on a typed core, `pytest` with coverage, all wired into pre-commit and CI.
+- **One-command setup** — `docker compose up` brings up Postgres, Redis and the bot together.
+- **Honest about debt** — issues surfaced by static analysis are tracked in [KNOWN_ISSUES.md](KNOWN_ISSUES.md) rather than hidden.
 
 ## Quick start
 
@@ -62,17 +74,22 @@ On the first run the bot creates its tables and seeds the default settings.
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    U["Client / Admin in Telegram"] -->|long polling| DP["aiogram Dispatcher"]
+    DP --> R["Routers & Handlers<br/>(commands, states, admin)"]
+    R -->|dialog steps| RD[("Redis<br/>FSM state")]
+    R --> API["utils/db_api<br/>async SQLAlchemy"]
+    API --> PG[("PostgreSQL<br/>users, books, archive, options")]
+    SCH["APScheduler"] -->|reminders · mailing · archive| R
+
+    R -.->|ENABLE_CALDAV| CAL["CalDAV / Radicale"]
+    R -.->|ENABLE_WEATHER| ACC["AccuWeather"]
+    R -.->|ENABLE_AI| AI["OpenAI"]
 ```
-Telegram ──(long polling)──> aiogram Dispatcher
-                                  │
-        ┌─────────────────────────┼─────────────────────────┐
-   handlers/ (commands,      FSM state in Redis         APScheduler
-   admin panel, states)                                 (reminders,
-        │                                                daily mailing)
-   SQLAlchemy (async) ──> PostgreSQL (clients, bookings, services)
-        │
-   optional: CalDAV · AccuWeather · OpenAI  (off by default)
-```
+
+> Request lifecycle, the booking-flow sequence diagram and the data model are in
+> **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
 
 ## Project structure
 
@@ -88,14 +105,19 @@ Telegram ──(long polling)──> aiogram Dispatcher
 | `data/config.py`, `.env.example` | Settings and feature flags |
 | `tests/` | Unit tests (pure logic, no DB) |
 
-## Tests
+## Tests & quality
 
 ```bash
 pip install -r requirements-dev.txt
-pytest
+pre-commit install          # ruff lint + format on every commit
+make check                  # ruff + ruff-format + mypy + pytest (same as CI)
 ```
 
-CI (GitHub Actions) compiles the project and runs the tests on every push and pull request.
+- `ruff check` / `ruff format` — linting & formatting (config in `pyproject.toml`)
+- `mypy` — type-checks the typed core (`[tool.mypy].files`)
+- `pytest --cov` — unit tests for the pure date / slot / flag logic
+
+CI (GitHub Actions) runs **lint + type-check** and the **test suite** on every push and pull request.
 
 ## Notes & limitations
 

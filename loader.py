@@ -1,26 +1,30 @@
+"""Инициализация общих объектов: бот, диспетчер, Redis-хранилище FSM, планировщик, логирование."""
+
+import logging
 import os
 from datetime import datetime
 
 import pytz
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
-from aiogram.fsm.storage.memory import MemoryStorage
-from data import config
-from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.fsm.storage.redis import RedisStorage
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from colorama import Fore, Style
-import logging
 
+from data import config
 
-ENVIRONMENT = os.getenv('ENVIRONMENT', 'development')  # 'development' или 'production'
-LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO').upper()
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development")  # 'development' или 'production'
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
-moscow_tz = pytz.timezone('Europe/Moscow')
+moscow_tz = pytz.timezone("Europe/Moscow")
+
 
 class MoscowTimeFormatter(logging.Formatter):
-    def formatTime(self, record, datefmt=None):
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
         dt = datetime.fromtimestamp(record.created, moscow_tz)
         return dt.strftime(datefmt or "%Y-%m-%d %H:%M:%S")
+
 
 class ColorFormatter(logging.Formatter):
     LEVEL_COLORS = {
@@ -32,12 +36,13 @@ class ColorFormatter(logging.Formatter):
     }
     RESET = Style.RESET_ALL
 
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
         log_color = self.LEVEL_COLORS.get(record.levelname, "")
         record.msg = f"{log_color}{record.msg}{self.RESET}"
         return super().format(record)
 
-def setup_logger():
+
+def setup_logger() -> logging.Logger:
     logger = logging.getLogger("app_logger")
     logger.setLevel(LOG_LEVEL)
     logger.handlers.clear()
@@ -65,20 +70,21 @@ def setup_logger():
 
     return logger
 
+
 logger = setup_logger()
 
 session = AiohttpSession()
 # bot = Bot(config.BOT_TOKEN, session=session, parse_mode='HTML')
-bot = Bot(config.BOT_TOKEN, session=session, default=DefaultBotProperties(parse_mode='HTML'))
+bot = Bot(config.BOT_TOKEN, session=session, default=DefaultBotProperties(parse_mode="HTML"))
 
 # dp = Dispatcher()
 # dp.include_router(form_router)
 
-REDIS_URL = os.getenv('REDIS_URL')
-REDIS_PORT = os.getenv('REDIS_PORT')
-REDIS_DB = os.getenv('REDIS_DB')
+REDIS_URL = os.getenv("REDIS_URL")
+REDIS_PORT = os.getenv("REDIS_PORT")
+REDIS_DB = os.getenv("REDIS_DB")
 
-REDIS_URL = f'redis://{REDIS_URL}:{REDIS_PORT}/{REDIS_DB}'
+REDIS_URL = f"redis://{REDIS_URL}:{REDIS_PORT}/{REDIS_DB}"
 
 # Настройка MongoDB FSM Storage
 # client = AsyncIOMotorClient(MONGO_URI)
@@ -88,6 +94,4 @@ dp = Dispatcher(bot=bot, storage=storage)
 
 # Единый планировщик на весь проект (напоминания, прощания, ежедневная рассылка).
 # Импортируется из loader в db_quick_commands и schedulers, чтобы не плодить экземпляры.
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-scheduler = AsyncIOScheduler(timezone='Europe/Moscow')
-
+scheduler = AsyncIOScheduler(timezone="Europe/Moscow")

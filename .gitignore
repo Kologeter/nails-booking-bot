@@ -12,6 +12,10 @@ env/
 ENV/
 .pytest_cache/
 *.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
 # Логи / Logs
 *.log
@@ -27,6 +31,7 @@ media/price/*
 !media/price/.gitkeep
 docs/*
 !docs/.gitkeep
+!docs/*.md
 users
 users_uncrypted
 users.txt
